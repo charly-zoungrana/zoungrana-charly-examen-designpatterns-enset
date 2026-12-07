@@ -6,7 +6,7 @@ Projet de conception d’un système Java de préparation et de suivi d’expéd
 
 Le diagramme ci-dessous présente le modèle proposé et les principaux liens entre ses classes. Il sert de référence pour l’implémentation ; les noms ou détails pourront être ajustés si l’implémentation révèle un besoin.
 
-![Diagramme de classes UML du système d’expédition](captures-diagramme/diagramme_classes.jpg)
+![Diagramme de classes UML du système d’expédition](captures-diagramme/diagramme_classes-1.jpg)
 
 ## Lecture du modèle
 

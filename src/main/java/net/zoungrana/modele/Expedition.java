@@ -9,6 +9,7 @@ import java.util.Objects;
 public final class Expedition {
     private final Colis colis;
     private final List<ITroncon> itineraire = new ArrayList<>();
+    private EtatExpedition etat = new EtatPreparation();
 
     public Expedition(Colis colis) {
         this.colis = Objects.requireNonNull(colis, "Le colis de l'expédition est obligatoire");
@@ -18,11 +19,19 @@ public final class Expedition {
         return colis;
     }
 
+    public EtatExpedition getEtat() {
+        return etat;
+    }
+
     public List<ITroncon> getItineraire() {
         return Collections.unmodifiableList(new ArrayList<>(itineraire));
     }
 
     public void ajouterTroncon(ITroncon troncon) {
+        etat.ajouterTroncon(this, troncon);
+    }
+
+    void ajouterTronconEnPreparation(ITroncon troncon) {
         Objects.requireNonNull(troncon, "Le tronçon à ajouter est obligatoire");
         if (!itineraire.isEmpty()) {
             Site derniereArrivee = itineraire.get(itineraire.size() - 1).getArrivee();
@@ -35,11 +44,23 @@ public final class Expedition {
 
 
     public void retirerTroncon(int index) {
+        etat.retirerTroncon(this, index);
+    }
+
+    void retirerTronconEnPreparation(int index) {
         List<ITroncon> itineraireCandidat = new ArrayList<>(itineraire);
         itineraireCandidat.remove(index);
         verifierContinuite(itineraireCandidat);
         itineraire.clear();
         itineraire.addAll(itineraireCandidat);
+    }
+
+    public void expedier() {
+        etat = etat.expedier(this);
+    }
+
+    public void confirmerLivraison() {
+        etat = etat.confirmerLivraison(this);
     }
 
     public boolean itineraireValide() {

@@ -1,6 +1,9 @@
 package net.zoungrana.application;
 
 import net.zoungrana.modele.Colis;
+import net.zoungrana.modele.EtatEnTransit;
+import net.zoungrana.modele.EtatLivree;
+import net.zoungrana.modele.EtatPreparation;
 import net.zoungrana.modele.Expedition;
 import net.zoungrana.modele.ITroncon;
 import net.zoungrana.modele.Site;
