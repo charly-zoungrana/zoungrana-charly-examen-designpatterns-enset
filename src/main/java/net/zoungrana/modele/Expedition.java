@@ -1,5 +1,8 @@
 package net.zoungrana.modele;
 
+import net.zoungrana.etat.EtatExpedition;
+import net.zoungrana.etat.EtatPreparation;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -28,7 +31,8 @@ public final class Expedition {
     }
 
     public void ajouterTroncon(ITroncon troncon) {
-        etat.ajouterTroncon(this, troncon);
+        etat.verifierModificationItineraire();
+        ajouterTronconEnPreparation(troncon);
     }
 
     void ajouterTronconEnPreparation(ITroncon troncon) {
@@ -44,7 +48,8 @@ public final class Expedition {
 
 
     public void retirerTroncon(int index) {
-        etat.retirerTroncon(this, index);
+        etat.verifierModificationItineraire();
+        retirerTronconEnPreparation(index);
     }
 
     void retirerTronconEnPreparation(int index) {
@@ -56,11 +61,11 @@ public final class Expedition {
     }
 
     public void expedier() {
-        etat = etat.expedier(this);
+        etat = etat.expedier(itineraireValide());
     }
 
     public void confirmerLivraison() {
-        etat = etat.confirmerLivraison(this);
+        etat = etat.confirmerLivraison();
     }
 
     public boolean itineraireValide() {

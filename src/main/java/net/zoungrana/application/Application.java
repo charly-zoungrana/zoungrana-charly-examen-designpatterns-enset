@@ -1,14 +1,14 @@
 package net.zoungrana.application;
 
 import net.zoungrana.modele.Colis;
-import net.zoungrana.modele.EtatEnTransit;
-import net.zoungrana.modele.EtatLivree;
-import net.zoungrana.modele.EtatPreparation;
 import net.zoungrana.modele.Expedition;
 import net.zoungrana.modele.ITroncon;
 import net.zoungrana.modele.Site;
 import net.zoungrana.modele.Troncon;
 import net.zoungrana.modele.TypeSite;
+import net.zoungrana.etat.EtatEnTransit;
+import net.zoungrana.etat.EtatLivree;
+import net.zoungrana.etat.EtatPreparation;
 import net.zoungrana.option.OptionManutentionSpeciale;
 import net.zoungrana.option.OptionSuiviRenforce;
 import net.zoungrana.tarif.AdaptateurCalculateur;
@@ -181,7 +181,48 @@ public final class Application {
         verifierException("expedition sans colis refusee", NullPointerException.class,
                 () -> new Expedition(null));
 
-        System.out.println("====================================== Fin expédition avec plusieurs troncons ======================================");
+        System.out.println("====================================== Fin d'une expedition avec plusieurs troncons ======================================");
+        System.out.println("====================================================================================================");
+        System.out.println("=== Test du cycle de vie : State ===");
+
+        Expedition expeditionSuivie = new Expedition(new Colis("EXP-2026-0050", 2.0));
+        System.out.println("[ETAT INITIAL] " + expeditionSuivie.getEtat().getNom());
+        verifier("une expedition commence en preparation",
+                expeditionSuivie.getEtat() instanceof EtatPreparation);
+        verifierException("confirmation avant depart refusee", IllegalStateException.class,
+                expeditionSuivie::confirmerLivraison);
+        verifierException("expedition sans itineraire valide refusee", IllegalStateException.class,
+                expeditionSuivie::expedier);
+        verifier("les refus en preparation conservent l'etat",
+                expeditionSuivie.getEtat() instanceof EtatPreparation);
+
+        expeditionSuivie.ajouterTroncon(etapeCasablancaRabat);
+        expeditionSuivie.ajouterTroncon(etapeRabatFes);
+        System.out.printf(Locale.ROOT, "[PREPARATION] Itineraire valide: %d troncons | Cout: %.2f DH%n",
+                expeditionSuivie.getItineraire().size(), expeditionSuivie.estimerCout());
+        afficherTransition(expeditionSuivie, "expedier()", expeditionSuivie::expedier);
+        verifier("l'expedition passe en transit", expeditionSuivie.getEtat() instanceof EtatEnTransit);
+
+        int nombreEtapesEnTransit = expeditionSuivie.getItineraire().size();
+        verifierException("ajout de troncon refuse en transit", IllegalStateException.class,
+                () -> expeditionSuivie.ajouterTroncon(new Troncon(fes, marrakech, 300, tarifStandard)));
+        verifierException("retrait de troncon refuse en transit", IllegalStateException.class,
+                () -> expeditionSuivie.retirerTroncon(0));
+        verifier("les refus en transit laissent l'etat et l'itineraire inchanges",
+                expeditionSuivie.getEtat() instanceof EtatEnTransit
+                        && expeditionSuivie.getItineraire().size() == nombreEtapesEnTransit);
+
+        afficherTransition(expeditionSuivie, "confirmerLivraison()", expeditionSuivie::confirmerLivraison);
+        verifier("l'expedition est livree", expeditionSuivie.getEtat() instanceof EtatLivree);
+        verifierException("seconde confirmation refusee", IllegalStateException.class,
+                expeditionSuivie::confirmerLivraison);
+        verifierException("modification refusee apres livraison", IllegalStateException.class,
+                () -> expeditionSuivie.ajouterTroncon(new Troncon(fes, marrakech, 300, tarifStandard)));
+        verifier("l'etat Livree reste inchange apres les refus",
+                expeditionSuivie.getEtat() instanceof EtatLivree
+                        && expeditionSuivie.getItineraire().size() == nombreEtapesEnTransit);
+
+        System.out.println("====================================== Fin du test du cycle de vie : State ======================================");
     }
 
     private static void verifier(String nom, boolean condition) {
@@ -230,5 +271,12 @@ public final class Application {
                 troncon.getArrivee().getCode(), troncon.getArrivee().getNom(), troncon.getDistance());
         System.out.printf(Locale.ROOT, "         Methode: %s | Poids colis: %.2f kg | Cout etape: %.2f DH%n",
                 chaineCalcul, poidsKg, cout);
+    }
+
+    private static void afficherTransition(Expedition expedition, String methode, Runnable action) {
+        String etatAvant = expedition.getEtat().getNom();
+        action.run();
+        System.out.println("[TRANSITION] " + methode + ": " + etatAvant + " -> "
+                + expedition.getEtat().getNom());
     }
 }
