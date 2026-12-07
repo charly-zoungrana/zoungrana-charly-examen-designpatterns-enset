@@ -11,6 +11,9 @@ import net.zoungrana.etat.EtatLivree;
 import net.zoungrana.etat.EtatPreparation;
 import net.zoungrana.option.OptionManutentionSpeciale;
 import net.zoungrana.option.OptionSuiviRenforce;
+import net.zoungrana.observation.Observateur;
+import net.zoungrana.observation.ServiceInfoClient;
+import net.zoungrana.observation.TableauDeBord;
 import net.zoungrana.tarif.AdaptateurCalculateur;
 import net.zoungrana.tarif.AncienCalculateur;
 import net.zoungrana.tarif.TarifExpress;
@@ -186,6 +189,14 @@ public final class Application {
         System.out.println("=== Test du cycle de vie : State ===");
 
         Expedition expeditionSuivie = new Expedition(new Colis("EXP-2026-0050", 2.0));
+        TableauDeBord tableauDeBord = new TableauDeBord();
+        ServiceInfoClient serviceInfoClient = new ServiceInfoClient();
+        int[] nombreNotifications = {0};
+        Observateur observateurCompteur = expeditionNotifiee -> nombreNotifications[0]++;
+        expeditionSuivie.abonner(tableauDeBord);
+        expeditionSuivie.abonner(tableauDeBord); // Un abonné inscrit deux fois ne reçoit qu'une notification.
+        expeditionSuivie.abonner(serviceInfoClient);
+        expeditionSuivie.abonner(observateurCompteur);
         System.out.println("[ETAT INITIAL] " + expeditionSuivie.getEtat().getNom());
         verifier("une expedition commence en preparation",
                 expeditionSuivie.getEtat() instanceof EtatPreparation);
@@ -198,10 +209,12 @@ public final class Application {
 
         expeditionSuivie.ajouterTroncon(etapeCasablancaRabat);
         expeditionSuivie.ajouterTroncon(etapeRabatFes);
+        verifier("aucune notification pendant la preparation de l'itineraire", nombreNotifications[0] == 0);
         System.out.printf(Locale.ROOT, "[PREPARATION] Itineraire valide: %d troncons | Cout: %.2f DH%n",
                 expeditionSuivie.getItineraire().size(), expeditionSuivie.estimerCout());
         afficherTransition(expeditionSuivie, "expedier()", expeditionSuivie::expedier);
         verifier("l'expedition passe en transit", expeditionSuivie.getEtat() instanceof EtatEnTransit);
+        verifier("les observateurs ont recu la notification de depart", nombreNotifications[0] == 1);
 
         int nombreEtapesEnTransit = expeditionSuivie.getItineraire().size();
         verifierException("ajout de troncon refuse en transit", IllegalStateException.class,
@@ -211,9 +224,13 @@ public final class Application {
         verifier("les refus en transit laissent l'etat et l'itineraire inchanges",
                 expeditionSuivie.getEtat() instanceof EtatEnTransit
                         && expeditionSuivie.getItineraire().size() == nombreEtapesEnTransit);
+        verifier("les operations refusees ne notifient pas les abonnes", nombreNotifications[0] == 1);
 
+        expeditionSuivie.desabonner(serviceInfoClient);
+        System.out.println("[ABONNEMENT] ServiceInfoClient desabonne avant la confirmation de livraison");
         afficherTransition(expeditionSuivie, "confirmerLivraison()", expeditionSuivie::confirmerLivraison);
         verifier("l'expedition est livree", expeditionSuivie.getEtat() instanceof EtatLivree);
+        verifier("les abonnes restants sont notifies apres livraison", nombreNotifications[0] == 2);
         verifierException("seconde confirmation refusee", IllegalStateException.class,
                 expeditionSuivie::confirmerLivraison);
         verifierException("modification refusee apres livraison", IllegalStateException.class,
@@ -221,6 +238,7 @@ public final class Application {
         verifier("l'etat Livree reste inchange apres les refus",
                 expeditionSuivie.getEtat() instanceof EtatLivree
                         && expeditionSuivie.getItineraire().size() == nombreEtapesEnTransit);
+        verifier("les refus apres livraison ne declenchent pas de notification", nombreNotifications[0] == 2);
 
         System.out.println("====================================== Fin du test du cycle de vie : State ======================================");
     }

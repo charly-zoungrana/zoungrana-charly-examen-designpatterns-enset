@@ -2,6 +2,7 @@ package net.zoungrana.modele;
 
 import net.zoungrana.etat.EtatExpedition;
 import net.zoungrana.etat.EtatPreparation;
+import net.zoungrana.observation.Observateur;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -12,6 +13,7 @@ import java.util.Objects;
 public final class Expedition {
     private final Colis colis;
     private final List<ITroncon> itineraire = new ArrayList<>();
+    private final List<Observateur> abonnes = new ArrayList<>();
     private EtatExpedition etat = new EtatPreparation();
 
     public Expedition(Colis colis) {
@@ -24,6 +26,18 @@ public final class Expedition {
 
     public EtatExpedition getEtat() {
         return etat;
+    }
+
+    public void abonner(Observateur observateur) {
+        Objects.requireNonNull(observateur, "L'observateur est obligatoire");
+        if (!abonnes.contains(observateur)) {
+            abonnes.add(observateur);
+        }
+    }
+
+    public void desabonner(Observateur observateur) {
+        Objects.requireNonNull(observateur, "L'observateur est obligatoire");
+        abonnes.remove(observateur);
     }
 
     public List<ITroncon> getItineraire() {
@@ -61,11 +75,13 @@ public final class Expedition {
     }
 
     public void expedier() {
-        etat = etat.expedier(itineraireValide());
+        EtatExpedition nouvelEtat = etat.expedier(itineraireValide());
+        appliquerTransition(nouvelEtat);
     }
 
     public void confirmerLivraison() {
-        etat = etat.confirmerLivraison();
+        EtatExpedition nouvelEtat = etat.confirmerLivraison();
+        appliquerTransition(nouvelEtat);
     }
 
     public boolean itineraireValide() {
@@ -103,5 +119,14 @@ public final class Expedition {
 
     private static boolean memeSite(Site premier, Site second) {
         return premier.getCode().equals(second.getCode());
+    }
+
+    private void appliquerTransition(EtatExpedition nouvelEtat) {
+        if (nouvelEtat != etat) {
+            etat = nouvelEtat;
+            for (Observateur observateur : List.copyOf(abonnes)) {
+                observateur.mettreAJour(this);
+            }
+        }
     }
 }
