@@ -1,6 +1,7 @@
 package net.zoungrana.application;
 
 import net.zoungrana.modele.Colis;
+import net.zoungrana.modele.Expedition;
 import net.zoungrana.modele.ITroncon;
 import net.zoungrana.modele.Site;
 import net.zoungrana.modele.Troncon;
@@ -130,6 +131,54 @@ public final class Application {
                 () -> new OptionSuiviRenforce(null));
 
         System.out.println("====================================== Fin Decorator ======================================");
+
+        System.out.println("====================================================================================================");
+        System.out.println("=== Test d'une expedition avec plusieurs troncons ===");
+
+        Site fes = new Site("FEZ", "Fes", TypeSite.CENTRE_TRI);
+        ITroncon etapeCasablancaRabat = new OptionSuiviRenforce(
+                new Troncon(depart, arrivee, 100.0, tarifStandard));
+        ITroncon etapeRabatFes = new OptionManutentionSpeciale(
+                new Troncon(arrivee, fes, 200.0, tarifExpress));
+        Expedition expedition = new Expedition(new Colis("EXP-2026-0042", 2.0));
+
+        verifierException("estimation sans itineraire refusee", IllegalStateException.class,
+                expedition::estimerCout);
+        expedition.ajouterTroncon(etapeCasablancaRabat);
+        ITroncon tronconDiscontinu = new Troncon(fes, depart, 300.0, tarifStandard);
+        verifierException("troncon non connecte refuse", IllegalArgumentException.class,
+                () -> expedition.ajouterTroncon(tronconDiscontinu));
+        verifier("l'ajout refuse ne modifie pas l'itineraire", expedition.getItineraire().size() == 1);
+        expedition.ajouterTroncon(etapeRabatFes);
+
+        System.out.println("[EXPEDITION] Reference: " + expedition.getColis().getReference()
+                + " | Poids: " + expedition.getColis().getPoids() + " kg");
+        afficherEtapeExpedition(1, etapeCasablancaRabat,
+                "OptionSuiviRenforce -> Troncon -> TarifStandard", 2.0);
+        afficherEtapeExpedition(2, etapeRabatFes,
+                "OptionManutentionSpeciale -> Troncon -> TarifExpress", 2.0);
+        System.out.println("[METHODE TOTAL] Expedition.estimerCout() additionne les couts des troncons");
+        double coutTotal = expedition.estimerCout();
+        System.out.printf(Locale.ROOT, "[COUT TOTAL DE L'EXPEDITION] %.2f DH%n", coutTotal);
+        verifierMontant("total des deux troncons avec options", 64.0, coutTotal);
+        verifier("itineraire ordonne et valide", expedition.itineraireValide()
+                && expedition.getItineraire().get(0) == etapeCasablancaRabat
+                && expedition.getItineraire().get(1) == etapeRabatFes);
+
+        Site marrakech = new Site("RAK", "Marrakech", TypeSite.POINT_RELAIS);
+        Expedition expeditionSuppression = new Expedition(new Colis("EXP-2026-0043", 1.0));
+        expeditionSuppression.ajouterTroncon(new Troncon(depart, arrivee, 100.0, tarifStandard));
+        expeditionSuppression.ajouterTroncon(new Troncon(arrivee, fes, 200.0, tarifStandard));
+        expeditionSuppression.ajouterTroncon(new Troncon(fes, marrakech, 300.0, tarifStandard));
+        verifierException("suppression qui casse la continuite refusee", IllegalArgumentException.class,
+                () -> expeditionSuppression.retirerTroncon(1));
+        verifier("la suppression refusee conserve l'itineraire",
+                expeditionSuppression.getItineraire().size() == 3
+                        && expeditionSuppression.itineraireValide());
+        verifierException("expedition sans colis refusee", NullPointerException.class,
+                () -> new Expedition(null));
+
+        System.out.println("====================================== Fin expédition avec plusieurs troncons ======================================");
     }
 
     private static void verifier(String nom, boolean condition) {
@@ -169,5 +218,14 @@ public final class Application {
             throw new AssertionError("ÉCHEC : " + nom + " (exception inattendue)", exception);
         }
         throw new AssertionError("ÉCHEC : " + nom + " (aucune exception)");
+    }
+
+    private static void afficherEtapeExpedition(int numero, ITroncon troncon, String chaineCalcul, double poidsKg) {
+        double cout = troncon.calculerCout(poidsKg);
+        System.out.printf(Locale.ROOT, "[ETAPE %d] %s (%s) -> %s (%s) | %.2f km%n",
+                numero, troncon.getDepart().getCode(), troncon.getDepart().getNom(),
+                troncon.getArrivee().getCode(), troncon.getArrivee().getNom(), troncon.getDistance());
+        System.out.printf(Locale.ROOT, "         Methode: %s | Poids colis: %.2f kg | Cout etape: %.2f DH%n",
+                chaineCalcul, poidsKg, cout);
     }
 }

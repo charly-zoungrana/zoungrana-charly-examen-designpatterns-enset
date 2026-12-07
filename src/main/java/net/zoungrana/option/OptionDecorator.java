@@ -1,6 +1,7 @@
 package net.zoungrana.option;
 
 import net.zoungrana.modele.ITroncon;
+import net.zoungrana.modele.Site;
 
 import java.util.Objects;
 
@@ -13,12 +14,12 @@ public abstract class OptionDecorator implements ITroncon {
     }
 
     @Override
-    public final net.zoungrana.modele.Site getDepart() {
+    public final Site getDepart() {
         return troncon.getDepart();
     }
 
     @Override
-    public final net.zoungrana.modele.Site getArrivee() {
+    public final Site getArrivee() {
         return troncon.getArrivee();
     }
 
