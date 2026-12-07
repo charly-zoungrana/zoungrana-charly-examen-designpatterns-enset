@@ -14,6 +14,8 @@ import net.zoungrana.option.OptionSuiviRenforce;
 import net.zoungrana.observation.Observateur;
 import net.zoungrana.observation.ServiceInfoClient;
 import net.zoungrana.observation.TableauDeBord;
+import net.zoungrana.securite.RoleUtilisateur;
+import net.zoungrana.securite.SecuriteContext;
 import net.zoungrana.tarif.AdaptateurCalculateur;
 import net.zoungrana.tarif.AncienCalculateur;
 import net.zoungrana.tarif.TarifExpress;
@@ -189,6 +191,7 @@ public final class Application {
         System.out.println("=== Test du cycle de vie : State ===");
 
         Expedition expeditionSuivie = new Expedition(new Colis("EXP-2026-0050", 2.0));
+        SecuriteContext.definirRole(RoleUtilisateur.AGENT);
         TableauDeBord tableauDeBord = new TableauDeBord();
         ServiceInfoClient serviceInfoClient = new ServiceInfoClient();
         int[] nombreNotifications = {0};
@@ -212,6 +215,7 @@ public final class Application {
         verifier("aucune notification pendant la preparation de l'itineraire", nombreNotifications[0] == 0);
         System.out.printf(Locale.ROOT, "[PREPARATION] Itineraire valide: %d troncons | Cout: %.2f DH%n",
                 expeditionSuivie.getItineraire().size(), expeditionSuivie.estimerCout());
+        SecuriteContext.definirRole(RoleUtilisateur.AGENT);
         afficherTransition(expeditionSuivie, "expedier()", expeditionSuivie::expedier);
         verifier("l'expedition passe en transit", expeditionSuivie.getEtat() instanceof EtatEnTransit);
         verifier("les observateurs ont recu la notification de depart", nombreNotifications[0] == 1);
@@ -241,6 +245,47 @@ public final class Application {
         verifier("les refus apres livraison ne declenchent pas de notification", nombreNotifications[0] == 2);
 
         System.out.println("====================================== Fin du test du cycle de vie : State ======================================");
+
+        System.out.println("====================================================================================================");
+        System.out.println("=== Test du journal && controle d'acces : AspectJ ===");
+        Expedition expeditionSecurisee = new Expedition(new Colis("EXP-2026-0070", 2.0));
+        expeditionSecurisee.ajouterTroncon(etapeCasablancaRabat);
+        expeditionSecurisee.ajouterTroncon(etapeRabatFes);
+
+        SecuriteContext.definirRole(RoleUtilisateur.CLIENT);
+        System.out.println("[ACTEUR] role courant = " + SecuriteContext.getRoleCourant());
+        verifierException("un client ne peut pas expedier", SecurityException.class,
+                expeditionSecurisee::expedier);
+        verifier("le refus client ne change pas l'etat", expeditionSecurisee.getEtat() instanceof EtatPreparation);
+
+        SecuriteContext.definirRole(RoleUtilisateur.AGENT);
+        System.out.println("[ACTEUR] role courant = " + SecuriteContext.getRoleCourant());
+        afficherTransition(expeditionSecurisee, "expedier() avec role AGENT", expeditionSecurisee::expedier);
+        verifier("l'agent peut expedier", expeditionSecurisee.getEtat() instanceof EtatEnTransit);
+
+        SecuriteContext.definirRole(RoleUtilisateur.CLIENT);
+        System.out.println("[ACTEUR] role courant = " + SecuriteContext.getRoleCourant());
+        verifierException("un client ne peut pas confirmer la livraison", SecurityException.class,
+                expeditionSecurisee::confirmerLivraison);
+        verifier("le refus client conserve l'etat EnTransit",
+                expeditionSecurisee.getEtat() instanceof EtatEnTransit);
+
+        SecuriteContext.definirRole(RoleUtilisateur.AGENT);
+        afficherTransition(expeditionSecurisee, "confirmerLivraison() avec role AGENT",
+                expeditionSecurisee::confirmerLivraison);
+        verifier("l'agent peut confirmer la livraison", expeditionSecurisee.getEtat() instanceof EtatLivree);
+
+        SecuriteContext.effacerRole();
+        Expedition expeditionSansRole = new Expedition(new Colis("EXP-2026-0071", 1.0));
+        expeditionSansRole.ajouterTroncon(etapeCasablancaRabat);
+        System.out.println("[ACTEUR] aucun role defini");
+        verifierException("un appel sans role est refuse", SecurityException.class,
+                expeditionSansRole::expedier);
+        verifier("un appel sans role laisse l'expedition en preparation",
+                expeditionSansRole.getEtat() instanceof EtatPreparation);
+        SecuriteContext.effacerRole();
+
+        System.out.println("====================================== Fin du test journal && controle d'acces : AspectJ ======================================");
     }
 
     private static void verifier(String nom, boolean condition) {
