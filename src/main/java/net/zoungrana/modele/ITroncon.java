@@ -7,4 +7,6 @@ public interface ITroncon {
     Site getArrivee();
 
     double getDistance();
+
+    double calculerCout(double poidsKg);
 }
